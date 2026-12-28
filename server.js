@@ -7781,6 +7781,16 @@ function launchMacPrintersMenu() {
   } catch {}
 }
 
+function isSnapConPrintersPid(pid) {
+  try { process.kill(pid, 0); } catch { return false; }
+  try {
+    const comm = require("child_process").execFileSync("/bin/ps", ["-p", String(pid), "-o", "comm="], { encoding: "utf8", timeout: 1000 }).trim();
+    return /(^|\/)SnapConPrinters$/.test(comm);
+  } catch {
+    return false;
+  }
+}
+
 function stopMacPrintersMenu() {
   if (process.platform !== "darwin") return;
   try { fs.unlinkSync(path.join(BASE_DIR, ".snapcon-server.pid")); } catch {}
@@ -7789,16 +7799,18 @@ function stopMacPrintersMenu() {
     path.join(BASE_DIR, "macos", "dist", ".snapcon-printers.pid"),
     path.join(BASE_DIR, "dist", ".snapcon-printers.pid")
   ];
-  let pid = 0;
+  const pids = [];
   for (const pidFile of pidFiles) {
     try {
       const found = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
-      if (Number.isInteger(found) && found > 1) pid = found;
+      if (Number.isInteger(found) && found > 1) pids.push(found);
     } catch {}
     try { fs.unlinkSync(pidFile); } catch {}
   }
-  if (!Number.isInteger(pid) || pid <= 1) return;
-  try { process.kill(pid, "SIGTERM"); } catch {}
+  for (const pid of pids) {
+    if (!isSnapConPrintersPid(pid)) continue;
+    try { process.kill(pid, "SIGTERM"); } catch {}
+  }
 }
 
 const httpServer = app.listen(PORT, () => {

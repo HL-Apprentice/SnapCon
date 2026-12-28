@@ -123,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startTimer(interval: 15)
         watchSnapCon()
         writeHelperPid()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.removeHelperPid()
+        }
         if ProcessInfo.processInfo.environment["SHOW_PRINTERS_PANEL"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.showPanel()
@@ -183,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showPanel() {
         panelShown = true
-        thumbCache.removeAll()
+        thumbLock.lock(); thumbCache.removeAll(); thumbLock.unlock()
         refresh()
         startTimer(interval: 3)
         positionPanel()
@@ -243,10 +246,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
     }
 
+    func helperPidURL() -> URL {
+        Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(".snapcon-printers.pid")
+    }
+
     func writeHelperPid() {
-        let parent = Bundle.main.bundleURL.deletingLastPathComponent()
         let text = String(ProcessInfo.processInfo.processIdentifier)
-        try? text.write(to: parent.appendingPathComponent(".snapcon-printers.pid"), atomically: true, encoding: .utf8)
+        try? text.write(to: helperPidURL(), atomically: true, encoding: .utf8)
+    }
+
+    func removeHelperPid() {
+        try? FileManager.default.removeItem(at: helperPidURL())
     }
 
     var sawSnapConPid = false
@@ -285,10 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
             guard let self else { return }
             DispatchQueue.main.async {
-                if seq != self.refreshSeq {
-                    self.refreshInFlight = false
-                    return
-                }
+                if seq != self.refreshSeq { return }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 {
                     self.render([], note: "Sign in to SnapCon in the browser to show printers here.")

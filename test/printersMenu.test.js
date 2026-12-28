@@ -89,18 +89,24 @@ test("SnapCon records its pid for the helper and stops the helper on shutdown", 
   assert.match(server, /function stopMacPrintersMenu\(\)/);
   assert.match(server, /\.snapcon-printers\.pid/);
   assert.doesNotMatch(server, /pkill", \["-x", "SnapConPrinters"/);
+  assert.match(server, /function isSnapConPrintersPid/);
+  assert.match(server, /SnapConPrinters\$/);
   const shutdown = server.slice(server.indexOf("function shutdown"));
   assert.match(shutdown, /stopMacPrintersMenu\(\)/);
   assert.match(swift, /watchSnapCon\(\)/);
   assert.match(swift, /\.snapcon-server\.pid/);
+  assert.match(swift, /removeHelperPid\(\)/);
   const ignore = read(".gitignore");
   assert.match(ignore, /^\.snapcon-server\.pid$/m);
+  assert.match(ignore, /^\.snapcon-printers\.pid$/m);
 });
 
 test("only one fleet refresh runs at a time, and the in-flight flag is cleared on the main thread", () => {
   assert.match(swift, /if refreshInFlight \{ return \}/);
   assert.match(swift, /DispatchQueue\.main\.async/);
   assert.match(swift, /self\.refreshInFlight = false/);
+  assert.match(swift, /if !self\.panelShown/);
+  assert.match(swift, /updateTitle\(rows\)/);
 });
 
 test("macOS build scripts refuse to run off a Mac, and the DMG script uses hdiutil", () => {
