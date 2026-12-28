@@ -84,6 +84,24 @@ test("SnapCon starts the helper only on macOS, and only when the built app is pr
   assert.equal(cli.includes("launchMacPrintersMenu"), false, "CLI --load must not start the helper");
 });
 
+test("SnapCon records its pid for the helper and stops the helper on shutdown", () => {
+  assert.match(server, /\.snapcon-server\.pid/);
+  assert.match(server, /function stopMacPrintersMenu\(\)/);
+  assert.match(server, /pkill", \["-x", "SnapConPrinters"/);
+  const shutdown = server.slice(server.indexOf("function shutdown"));
+  assert.match(shutdown, /stopMacPrintersMenu\(\)/);
+  assert.match(swift, /watchSnapCon\(\)/);
+  assert.match(swift, /\.snapcon-server\.pid/);
+  const ignore = read(".gitignore");
+  assert.match(ignore, /^\.snapcon-server\.pid$/m);
+});
+
+test("only one fleet refresh runs at a time, and the in-flight flag is cleared on the main thread", () => {
+  assert.match(swift, /if refreshInFlight \{ return \}/);
+  assert.match(swift, /DispatchQueue\.main\.async/);
+  assert.match(swift, /self\.refreshInFlight = false/);
+});
+
 test("macOS build scripts refuse to run off a Mac, and the DMG script uses hdiutil", () => {
   assert.match(menuBuild, /uname -s.*Darwin/);
   assert.match(dmgBuild, /uname -s.*Darwin/);

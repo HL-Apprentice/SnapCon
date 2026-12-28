@@ -9,6 +9,7 @@
 // only: it has no Pause, Cancel, E-Stop, Print, Upload or Preheat controls.
 
 import AppKit
+import Darwin
 
 struct HeadSlot {
     var loaded: Bool
@@ -252,6 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func refresh() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.refresh() }
+            return
+        }
         if refreshInFlight { return }
         guard let url = SnapConAPI.url(path: "/api/fleet") else { return }
         refreshInFlight = true
@@ -262,37 +267,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
             guard let self else { return }
-            if seq != self.refreshSeq { return }
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if code == 401 {
-                DispatchQueue.main.async {
-                    if seq == self.refreshSeq { self.render([], note: "Sign in to SnapCon in the browser to show printers here.") }
+            DispatchQueue.main.async {
+                if seq != self.refreshSeq { return }
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if code == 401 {
+                    self.render([], note: "Sign in to SnapCon in the browser to show printers here.")
+                    self.refreshInFlight = false
+                    return
+                }
+                guard let data, error == nil, code == 200, var rows = Self.parse(data) else {
+                    self.render([], note: "SnapCon is not answering on this Mac.")
+                    self.refreshInFlight = false
+                    return
+                }
+                let group = DispatchGroup()
+                let lock = NSLock()
+                for i in rows.indices {
+                    let id = rows[i].printerId
+                    let file = rows[i].filename
+                    guard !file.isEmpty else { continue }
+                    group.enter()
+                    self.loadImage(self.thumbnailURL(id: id, file: file)) { image in
+                        lock.lock(); rows[i].thumb = image; lock.unlock()
+                        group.leave()
+                    }
+                }
+                group.notify(queue: .main) {
+                    if seq == self.refreshSeq { self.render(rows, note: nil) }
                     self.refreshInFlight = false
                 }
-                return
-            }
-            guard let data, error == nil, code == 200, var rows = Self.parse(data) else {
-                DispatchQueue.main.async {
-                    if seq == self.refreshSeq { self.render([], note: "SnapCon is not answering on this Mac.") }
-                    self.refreshInFlight = false
-                }
-                return
-            }
-            let group = DispatchGroup()
-            let lock = NSLock()
-            for i in rows.indices {
-                let id = rows[i].printerId
-                let file = rows[i].filename
-                guard !file.isEmpty else { continue }
-                group.enter()
-                self.loadImage(self.thumbnailURL(id: id, file: file)) { image in
-                    lock.lock(); rows[i].thumb = image; lock.unlock()
-                    group.leave()
-                }
-            }
-            group.notify(queue: .main) {
-                if seq == self.refreshSeq { self.render(rows, note: nil) }
-                self.refreshInFlight = false
             }
         }.resume()
     }

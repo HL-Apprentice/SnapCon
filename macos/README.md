@@ -43,7 +43,8 @@ bash macos/build-dmg.sh
 
 Put `SnapCon Printers.app` in the same folder as the SnapCon executable.
 Starting SnapCon on macOS opens the helper when that `.app` is present.
-Right-click the menu item to quit the helper. Set
+SnapCon writes `.snapcon-server.pid` beside itself so the helper can quit
+when SnapCon exits. Right-click the menu item to quit the helper. Set
 `SNAPCON_NO_PRINTERS_MENU=1` to skip launching it.
 
 A Linux or Windows machine cannot compile this AppKit helper or write a DMG.

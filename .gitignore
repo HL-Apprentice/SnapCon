@@ -2,6 +2,7 @@ node_modules/
 dist/
 macos/dist/
 *.dmg
+.snapcon-server.pid
 *.log
 capture-*.log
 gcode/*.gcode
