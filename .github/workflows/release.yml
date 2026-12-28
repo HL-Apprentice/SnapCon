@@ -106,9 +106,9 @@ jobs:
 
           **Upgrading from an earlier version?** Put the new file in the folder your SnapCon already runs from, in place of the old one, and start it there. It reads your settings, printers and files from that folder; there is nothing to import.
 
-          **First-launch security warning (the apps are ad-hoc signed, not notarized):**
-          - **Windows:** SmartScreen may say "Windows protected your PC" -> **More info -> Run anyway**.
-          - **macOS:** right-click the file -> **Open** (or run `xattr -dr com.apple.quarantine <file>` once).
+          **First-launch security warning:**
+          - **Windows:** the build is unsigned. SmartScreen may say "Windows protected your PC" -> **More info -> Run anyway**.
+          - **macOS:** the build is ad-hoc signed, not notarized. Right-click the file -> **Open** (or run `xattr -dr com.apple.quarantine <file>` once).
 
           On macOS, the DMG also contains SnapCon Printers.app, the menu-bar hover panel.
 

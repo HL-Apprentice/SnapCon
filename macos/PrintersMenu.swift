@@ -302,7 +302,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
             guard let self else { return }
             DispatchQueue.main.async {
-                if seq != self.refreshSeq { return }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 {
                     self.render([], note: "Sign in to SnapCon in the browser to show printers here.")
