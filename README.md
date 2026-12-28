@@ -522,6 +522,10 @@ its own folder, and run it — a browser opens to the dashboard.
 - **macOS** (`snapcon-macos-arm64` / `-intel`): right-click -> **Open**
   the first time to clear Gatekeeper, or run `xattr -dr com.apple.quarantine <file>` once.
   You may need to `chmod +x` it.
+  A Mac DMG also includes **SnapCon Printers.app**, a menu-bar helper with no
+  Dock icon. Keep it in the same folder as SnapCon. Hover **Printers** in the
+  menu bar to see every printer card; move the pointer away to close the panel.
+  Build instructions: `macos/README.md`.
 - **Linux** (`snapcon-Linux-x64`): `chmod +x` then run it.
 
 `config.json` and a `gcode/` folder are created next to the executable on first run.

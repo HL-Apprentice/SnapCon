@@ -53,12 +53,23 @@ jobs:
         run: npm ci
       - name: Build executable
         run: npx @yao-pkg/pkg . --targets ${{ matrix.target }} --output dist/${{ matrix.out }}
+      - name: Build macOS Printers menu helper and DMG
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: SNAPCON_BIN="dist/${{ matrix.out }}" bash macos/build-dmg.sh
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.out }}
           path: dist/${{ matrix.out }}
           if-no-files-found: error
+      - name: Upload macOS DMG
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SnapCon-macOS-AppleSilicon-dmg
+          path: dist/SnapCon-macOS-AppleSilicon.dmg
+          if-no-files-found: warn
 
   release:
     name: draft release
@@ -95,9 +106,11 @@ jobs:
 
           **Upgrading from an earlier version?** Put the new file in the folder your SnapCon already runs from, in place of the old one, and start it there. It reads your settings, printers and files from that folder; there is nothing to import.
 
-          **First-launch security warning (the apps are unsigned):**
-          - **Windows:** SmartScreen may say "Windows protected your PC" -> **More info -> Run anyway**.
-          - **macOS:** right-click the file -> **Open** (or run `xattr -dr com.apple.quarantine <file>` once).
+          **First-launch security warning:**
+          - **Windows:** the build is unsigned. SmartScreen may say "Windows protected your PC" -> **More info -> Run anyway**.
+          - **macOS:** the build is ad-hoc signed, not notarized. Right-click the file -> **Open** (or run `xattr -dr com.apple.quarantine <file>` once).
+
+          On macOS, the DMG also contains SnapCon Printers.app, the menu-bar hover panel.
 
           If something on the default port 4545 is already running, close it first.
 
@@ -159,10 +172,18 @@ jobs:
         run: npm ci
       - name: Build executable
         run: npx @yao-pkg/pkg . --targets node22-macos-x64 --output dist/SnapCon-macOS-Intel
+      - name: Build macOS Printers menu helper and DMG
+        continue-on-error: true
+        run: SNAPCON_BIN=dist/SnapCon-macOS-Intel bash macos/build-dmg.sh
       # Upload only. gh finds the release for this tag whether it is still a
       # draft or already published, adds the file and changes nothing else. The
       # release action is not used here: given a draft, it would publish it.
       - name: Add to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          if [ -f dist/SnapCon-macOS-Intel.dmg ]; then
+            gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel dist/SnapCon-macOS-Intel.dmg --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel --clobber --repo "$GITHUB_REPOSITORY"
+          fi

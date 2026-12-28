@@ -1,5 +1,9 @@
 node_modules/
 dist/
+macos/dist/
+.snapcon-server.pid
+.snapcon-printers.pid
+*.dmg
 *.log
 capture-*.log
 gcode/*.gcode
