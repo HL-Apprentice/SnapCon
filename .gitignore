@@ -1,5 +1,7 @@
 node_modules/
 dist/
+macos/dist/
+*.dmg
 *.log
 capture-*.log
 gcode/*.gcode

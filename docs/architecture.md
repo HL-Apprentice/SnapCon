@@ -48,6 +48,10 @@ docs/                       — README screenshots; library-design.md (Model Lib
                              the single implementation reference for that feature); TODO.md (gitignored)
 spike/library-m0/           — M0 measurement code for the Library (not part of the app)
 fixtures/                   — fake-cloudflared.js
+macos/                      — PrintersMenu.swift + Info.plist: macOS menu-bar helper
+                             (LSUIElement). Hover "Printers" / "Printers N" to see fleet
+                             cards from GET /api/fleet on 127.0.0.1. Built only on macOS
+                             (macos/build-printers-menu.sh, macos/build-dmg.sh).
 Dockerfile, docker-compose.yml, package.json, package-lock.json
 ```
 

@@ -7756,6 +7756,28 @@ async function reconcileQueuesOnStartup() {
   }
 }
 
+// macOS menu-bar helper (macos/PrintersMenu.swift). Display only: it reads
+// GET /api/fleet on this machine. Launched only on Darwin, only when the
+// built .app is present, never in Docker or CLI --load mode (this listen
+// callback does not run in --load). SNAPCON_NO_PRINTERS_MENU=1 skips it.
+function launchMacPrintersMenu() {
+  if (process.platform !== "darwin" || IS_DOCKER) return;
+  if (String(process.env.SNAPCON_NO_PRINTERS_MENU || "") === "1") return;
+  const candidates = [
+    path.join(BASE_DIR, "SnapCon Printers.app"),
+    path.join(BASE_DIR, "macos", "dist", "SnapCon Printers.app"),
+    path.join(ASSET_DIR, "macos", "dist", "SnapCon Printers.app")
+  ];
+  let appPath = null;
+  for (const candidate of candidates) {
+    try { if (fs.existsSync(candidate)) { appPath = candidate; break; } } catch {}
+  }
+  if (!appPath) return;
+  try {
+    require("child_process").execFile("open", ["--env", "SNAPCON_PORT=" + String(PORT), appPath], () => {});
+  } catch {}
+}
+
 const httpServer = app.listen(PORT, () => {
   const url = "http://localhost:" + PORT;
   console.log("\n  SnapCon  v" + VERSION + "  →  " + url);
@@ -7768,6 +7790,7 @@ const httpServer = app.listen(PORT, () => {
       : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
     try { require("child_process").exec(cmd); } catch {}
   }
+  launchMacPrintersMenu();
   // Remote Access reconnects (if it was previously enabled) only AFTER the
   // server is actually accepting requests — startupInit() may spawn a
   // process and probe this server's own /api/remote-access/probe endpoint,

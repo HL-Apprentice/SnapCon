@@ -16,7 +16,9 @@
     "test": "node --test \"test/**/*.test.js\"",
     "bench:utilization": "node scripts/bench-utilization.js",
     "test:update-golden": "node test/fixtures/card-golden/regenerate.js",
-    "build": "pkg . --targets node22-win-x64,node22-macos-x64,node22-macos-arm64,node22-linux-x64 --out-path dist --no-bytecode --public"
+    "build": "pkg . --targets node22-win-x64,node22-macos-x64,node22-macos-arm64,node22-linux-x64 --out-path dist --no-bytecode --public",
+    "build:mac-menu": "bash macos/build-printers-menu.sh",
+    "build:mac-dmg": "bash macos/build-dmg.sh"
   },
   "dependencies": {
     "express": "^4.19.2"
