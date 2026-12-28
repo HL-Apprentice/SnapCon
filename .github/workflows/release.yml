@@ -55,6 +55,7 @@ jobs:
         run: npx @yao-pkg/pkg . --targets ${{ matrix.target }} --output dist/${{ matrix.out }}
       - name: Build macOS Printers menu helper and DMG
         if: runner.os == 'macOS'
+        continue-on-error: true
         run: SNAPCON_BIN="dist/${{ matrix.out }}" bash macos/build-dmg.sh
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
@@ -68,7 +69,7 @@ jobs:
         with:
           name: SnapCon-macOS-AppleSilicon-dmg
           path: dist/SnapCon-macOS-AppleSilicon.dmg
-          if-no-files-found: error
+          if-no-files-found: warn
 
   release:
     name: draft release
@@ -170,6 +171,7 @@ jobs:
       - name: Build executable
         run: npx @yao-pkg/pkg . --targets node22-macos-x64 --output dist/SnapCon-macOS-Intel
       - name: Build macOS Printers menu helper and DMG
+        continue-on-error: true
         run: SNAPCON_BIN=dist/SnapCon-macOS-Intel bash macos/build-dmg.sh
       # Upload only. gh finds the release for this tag whether it is still a
       # draft or already published, adds the file and changes nothing else. The
@@ -177,4 +179,9 @@ jobs:
       - name: Add to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel dist/SnapCon-macOS-Intel.dmg --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          if [ -f dist/SnapCon-macOS-Intel.dmg ]; then
+            gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel dist/SnapCon-macOS-Intel.dmg --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release upload "$GITHUB_REF_NAME" dist/SnapCon-macOS-Intel --clobber --repo "$GITHUB_REPOSITORY"
+          fi

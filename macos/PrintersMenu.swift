@@ -4,8 +4,8 @@
 // the item opens a panel of SnapCon fleet cards; moving the pointer away
 // closes it. The helper is LSUIElement: menu bar only, no Dock icon.
 //
-// Status comes from the local SnapCon dashboard API on 127.0.0.1. Printer
-// addresses, tokens and config.json are never read. The panel is display
+// Status comes from the local SnapCon dashboard API on 127.0.0.1.
+// The helper does not use printer addresses, tokens, or config.json. The panel is display
 // only: it has no Pause, Cancel, E-Stop, Print, Upload or Preheat controls.
 
 import AppKit
@@ -119,9 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         buildPanel()
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
+        startTimer(interval: 15)
+        watchSnapCon()
         if ProcessInfo.processInfo.environment["SHOW_PRINTERS_PANEL"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.showPanel()
@@ -182,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showPanel() {
         refresh()
+        startTimer(interval: 3)
         positionPanel()
         panel.orderFrontRegardless()
     }
@@ -205,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             if !self.overButton && !self.overPanel {
                 self.panel.orderOut(nil)
+                self.startTimer(interval: 15)
             }
         }
         hideWork = work
@@ -216,19 +217,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hideWork = nil
     }
 
+    var refreshSeq = 0
+    var refreshInFlight = false
+
+    func startTimer(interval: TimeInterval) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            self?.refresh()
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func snapConPidFiles() -> [URL] {
+        let parent = Bundle.main.bundleURL.deletingLastPathComponent()
+        return [
+            parent.appendingPathComponent(".snapcon-server.pid"),
+            parent.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(".snapcon-server.pid")
+        ]
+    }
+
+    func watchSnapCon() {
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let files = self.snapConPidFiles()
+            guard let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return }
+            guard let text = try? String(contentsOf: file, encoding: .utf8),
+                  let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  pid > 1 else { return }
+            if kill(pid, 0) != 0 && errno == ESRCH {
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     func refresh() {
+        if refreshInFlight { return }
         guard let url = SnapConAPI.url(path: "/api/fleet") else { return }
+        refreshInFlight = true
+        refreshSeq += 1
+        let seq = refreshSeq
         var req = URLRequest(url: url)
         req.timeoutInterval = 4
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
             guard let self else { return }
+            if seq != self.refreshSeq { return }
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code == 401 {
-                DispatchQueue.main.async { self.render([], note: "Sign in to SnapCon in the browser to show printers here.") }
+                DispatchQueue.main.async {
+                    if seq == self.refreshSeq { self.render([], note: "Sign in to SnapCon in the browser to show printers here.") }
+                    self.refreshInFlight = false
+                }
                 return
             }
             guard let data, error == nil, code == 200, var rows = Self.parse(data) else {
-                DispatchQueue.main.async { self.render([], note: "SnapCon is not answering on this Mac.") }
+                DispatchQueue.main.async {
+                    if seq == self.refreshSeq { self.render([], note: "SnapCon is not answering on this Mac.") }
+                    self.refreshInFlight = false
+                }
                 return
             }
             let group = DispatchGroup()
@@ -244,7 +291,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             group.notify(queue: .main) {
-                self.render(rows, note: nil)
+                if seq == self.refreshSeq { self.render(rows, note: nil) }
+                self.refreshInFlight = false
             }
         }.resume()
     }
@@ -260,6 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let url else { done(nil); return }
         var req = URLRequest(url: url)
         req.timeoutInterval = 6
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { data, response, _ in
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200, let data, let image = NSImage(data: data) else {
@@ -294,7 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             var layer = "—"
-            if let l = p["layer"] as? [String: Any], let cur = l["current"], let tot = l["total"] {
+            if let l = p["layer"] as? [String: Any],
+               let cur = l["current"], !(cur is NSNull),
+               let tot = l["total"], !(tot is NSNull) {
                 if state == "complete" {
                     layer = "\(tot)/\(tot)"
                 } else {
@@ -594,7 +645,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func color(from hex: String) -> NSColor {
-        var s = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let s = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         if s.count == 6, let n = Int(s, radix: 16) {
             return NSColor(
                 calibratedRed: CGFloat((n >> 16) & 0xff) / 255,

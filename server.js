@@ -7774,7 +7774,18 @@ function launchMacPrintersMenu() {
   }
   if (!appPath) return;
   try {
+    fs.writeFileSync(path.join(BASE_DIR, ".snapcon-server.pid"), String(process.pid));
+  } catch {}
+  try {
     require("child_process").execFile("open", ["--env", "SNAPCON_PORT=" + String(PORT), appPath], () => {});
+  } catch {}
+}
+
+function stopMacPrintersMenu() {
+  if (process.platform !== "darwin") return;
+  try { fs.unlinkSync(path.join(BASE_DIR, ".snapcon-server.pid")); } catch {}
+  try {
+    require("child_process").execFile("pkill", ["-x", "SnapConPrinters"], () => {});
   } catch {}
 }
 
@@ -7824,6 +7835,7 @@ function shutdown(signal) {
   const forceExitTimer = setTimeout(() => process.exit(0), 8000);
   if (forceExitTimer.unref) forceExitTimer.unref();
 
+  stopMacPrintersMenu();
   httpServer.close(); // stop accepting new connections; lets in-flight ones finish
   updateChecker.stop();
 
