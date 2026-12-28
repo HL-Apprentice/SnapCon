@@ -4,7 +4,6 @@ macos/dist/
 .snapcon-server.pid
 .snapcon-printers.pid
 *.dmg
-.snapcon-server.pid
 *.log
 capture-*.log
 gcode/*.gcode
