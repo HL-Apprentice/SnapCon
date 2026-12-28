@@ -22,8 +22,8 @@ the same Mac:
 - `GET http://127.0.0.1:<port>/api/thumbnail`
 
 The default port is 4545. SnapCon passes `SNAPCON_PORT` when it starts the
-helper, so a non-default `config.json` port still works. The helper never
-reads printer addresses, `config.json`, notify tokens, or other secrets.
+helper, so a non-default `config.json` port still works. The helper does not use printer addresses, `config.json`, notify tokens, or other secrets.
+The fleet response can include a printer address, and the helper does not display it.
 
 If User Access Management is on, `/api/fleet` requires a browser session. The
 helper then shows that sign-in is required; it does not bypass login.
@@ -51,6 +51,6 @@ A Linux or Windows machine cannot compile this AppKit helper or write a DMG.
 
 ## First launch
 
-The helper is unsigned, like the rest of the Mac build. If Gatekeeper blocks
+The helper is ad-hoc signed, not notarized, like the rest of the Mac build. If Gatekeeper blocks
 it: right-click **SnapCon Printers.app** → **Open**, or
 `xattr -dr com.apple.quarantine "SnapCon Printers.app"`.

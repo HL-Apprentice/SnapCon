@@ -7784,9 +7784,21 @@ function launchMacPrintersMenu() {
 function stopMacPrintersMenu() {
   if (process.platform !== "darwin") return;
   try { fs.unlinkSync(path.join(BASE_DIR, ".snapcon-server.pid")); } catch {}
-  try {
-    require("child_process").execFile("pkill", ["-x", "SnapConPrinters"], () => {});
-  } catch {}
+  const pidFiles = [
+    path.join(BASE_DIR, ".snapcon-printers.pid"),
+    path.join(BASE_DIR, "macos", "dist", ".snapcon-printers.pid"),
+    path.join(BASE_DIR, "dist", ".snapcon-printers.pid")
+  ];
+  let pid = 0;
+  for (const pidFile of pidFiles) {
+    try {
+      const found = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
+      if (Number.isInteger(found) && found > 1) pid = found;
+    } catch {}
+    try { fs.unlinkSync(pidFile); } catch {}
+  }
+  if (!Number.isInteger(pid) || pid <= 1) return;
+  try { process.kill(pid, "SIGTERM"); } catch {}
 }
 
 const httpServer = app.listen(PORT, () => {

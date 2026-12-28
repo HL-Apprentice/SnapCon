@@ -87,7 +87,8 @@ test("SnapCon starts the helper only on macOS, and only when the built app is pr
 test("SnapCon records its pid for the helper and stops the helper on shutdown", () => {
   assert.match(server, /\.snapcon-server\.pid/);
   assert.match(server, /function stopMacPrintersMenu\(\)/);
-  assert.match(server, /pkill", \["-x", "SnapConPrinters"/);
+  assert.match(server, /\.snapcon-printers\.pid/);
+  assert.doesNotMatch(server, /pkill", \["-x", "SnapConPrinters"/);
   const shutdown = server.slice(server.indexOf("function shutdown"));
   assert.match(shutdown, /stopMacPrintersMenu\(\)/);
   assert.match(swift, /watchSnapCon\(\)/);

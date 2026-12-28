@@ -122,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
         startTimer(interval: 15)
         watchSnapCon()
+        writeHelperPid()
         if ProcessInfo.processInfo.environment["SHOW_PRINTERS_PANEL"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.showPanel()
@@ -181,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showPanel() {
+        panelShown = true
+        thumbCache.removeAll()
         refresh()
         startTimer(interval: 3)
         positionPanel()
@@ -206,6 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             if !self.overButton && !self.overPanel {
                 self.panel.orderOut(nil)
+                self.panelShown = false
                 self.startTimer(interval: 15)
             }
         }
@@ -220,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     var refreshSeq = 0
     var refreshInFlight = false
+    var panelShown = false
 
     func startTimer(interval: TimeInterval) {
         timer?.invalidate()
@@ -238,11 +243,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ]
     }
 
+    func writeHelperPid() {
+        let parent = Bundle.main.bundleURL.deletingLastPathComponent()
+        let text = String(ProcessInfo.processInfo.processIdentifier)
+        try? text.write(to: parent.appendingPathComponent(".snapcon-printers.pid"), atomically: true, encoding: .utf8)
+    }
+
+    var sawSnapConPid = false
+
     func watchSnapCon() {
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             guard let self else { return }
             let files = self.snapConPidFiles()
-            guard let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return }
+            guard let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+                if self.sawSnapConPid { NSApp.terminate(nil) }
+                return
+            }
+            self.sawSnapConPid = true
             guard let text = try? String(contentsOf: file, encoding: .utf8),
                   let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)),
                   pid > 1 else { return }
@@ -268,7 +285,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
             guard let self else { return }
             DispatchQueue.main.async {
-                if seq != self.refreshSeq { return }
+                if seq != self.refreshSeq {
+                    self.refreshInFlight = false
+                    return
+                }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 {
                     self.render([], note: "Sign in to SnapCon in the browser to show printers here.")
@@ -280,15 +300,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.refreshInFlight = false
                     return
                 }
+                if !self.panelShown {
+                    self.updateTitle(rows)
+                    self.refreshInFlight = false
+                    return
+                }
                 let group = DispatchGroup()
                 let lock = NSLock()
                 for i in rows.indices {
                     let id = rows[i].printerId
                     let file = rows[i].filename
                     guard !file.isEmpty else { continue }
+                    let key = "\(id)|\(file)"
+                    if let cached = self.cachedThumb(key) {
+                        rows[i].thumb = cached
+                        continue
+                    }
                     group.enter()
                     self.loadImage(self.thumbnailURL(id: id, file: file)) { image in
                         lock.lock(); rows[i].thumb = image; lock.unlock()
+                        if let image { self.storeThumb(key, image) }
                         group.leave()
                     }
                 }
@@ -419,6 +450,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if h > 0 { return "\(h)h \(m)m" }
         if m > 0 { return "\(m)m \(sec)s" }
         return "\(sec)s"
+    }
+
+    var thumbCache: [String: NSImage] = [:]
+    let thumbLock = NSLock()
+
+    func cachedThumb(_ key: String) -> NSImage? {
+        thumbLock.lock(); defer { thumbLock.unlock() }
+        return thumbCache[key]
+    }
+
+    func storeThumb(_ key: String, _ image: NSImage) {
+        thumbLock.lock(); thumbCache[key] = image; thumbLock.unlock()
+    }
+
+    func updateTitle(_ rows: [PrinterRow]) {
+        let printing = rows.filter { $0.state == "printing" }.count
+        statusItem.button?.title = printing > 0 ? "Printers \(printing)" : "Printers"
     }
 
     func render(_ rows: [PrinterRow], note: String?) {
