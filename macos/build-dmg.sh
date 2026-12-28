@@ -49,7 +49,7 @@ cat > "$STAGE/README.txt" <<'EOF'
 SnapCon for macOS
 
 1. Copy SnapCon and SnapCon Printers.app into a folder of their own.
-2. Right-click SnapCon, then Open, the first time (the build is unsigned).
+2. Right-click SnapCon, then Open, the first time (the build is ad-hoc signed, not notarized).
 3. SnapCon starts the dashboard and the Printers menu-bar item.
 4. Hover Printers in the menu bar to see every printer card.
    Move the pointer away to close the panel.

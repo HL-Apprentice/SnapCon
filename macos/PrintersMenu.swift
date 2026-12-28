@@ -96,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var overButton = false
     var overPanel = false
 
+    func applicationWillTerminate(_ notification: Notification) {
+        let parent = Bundle.main.bundleURL.deletingLastPathComponent()
+        try? FileManager.default.removeItem(at: parent.appendingPathComponent(".snapcon-printers.pid"))
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -186,7 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showPanel() {
         panelShown = true
-        thumbLock.lock(); thumbCache.removeAll(); thumbLock.unlock()
+        thumbLock.lock()
+        thumbCache.removeAll()
+        thumbLock.unlock()
         refresh()
         startTimer(interval: 3)
         positionPanel()

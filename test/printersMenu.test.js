@@ -89,8 +89,7 @@ test("SnapCon records its pid for the helper and stops the helper on shutdown", 
   assert.match(server, /function stopMacPrintersMenu\(\)/);
   assert.match(server, /\.snapcon-printers\.pid/);
   assert.doesNotMatch(server, /pkill", \["-x", "SnapConPrinters"/);
-  assert.match(server, /function isSnapConPrintersPid/);
-  assert.match(server, /SnapConPrinters\$/);
+  assert.doesNotMatch(server, /process\.kill\(pid, "SIGTERM"\)/);
   const shutdown = server.slice(server.indexOf("function shutdown"));
   assert.match(shutdown, /stopMacPrintersMenu\(\)/);
   assert.match(swift, /watchSnapCon\(\)/);

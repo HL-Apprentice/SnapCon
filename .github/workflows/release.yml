@@ -106,9 +106,11 @@ jobs:
 
           **Upgrading from an earlier version?** Put the new file in the folder your SnapCon already runs from, in place of the old one, and start it there. It reads your settings, printers and files from that folder; there is nothing to import.
 
-          **First-launch security warning (the apps are unsigned):**
+          **First-launch security warning (the apps are ad-hoc signed, not notarized):**
           - **Windows:** SmartScreen may say "Windows protected your PC" -> **More info -> Run anyway**.
           - **macOS:** right-click the file -> **Open** (or run `xattr -dr com.apple.quarantine <file>` once).
+
+          On macOS, the DMG also contains SnapCon Printers.app, the menu-bar hover panel.
 
           If something on the default port 4545 is already running, close it first.
 
